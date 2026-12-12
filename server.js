@@ -117,44 +117,55 @@ async function loadNativeImage(sticker) {
 
 function createStickerServer() {
   const server = new McpServer(
-    { name: "azhou-native-stickers", version: "3.1.0" },
+    { name: "azhou-native-stickers", version: "3.1.1" },
     {
       instructions:
         "Use find_azhou_stickers to search Qiufann's original sticker collection. Then call send_azhou_sticker with one returned id. The send tool opens the sticker in a compact transparent MCP App bubble. Only use send_azhou_sticker_image when the user specifically requests an image file. Never call both for one sticker. Do not add a markdown image URL or replace the sticker with a generated image."
     }
   );
 
-  registerAppResource(
-    server,
-    "阿昼的小表情气泡",
+  // Existing ChatGPT app registrations may still request a v1–v4 template.
+  // Serve the same component under each exact URI, including in resources/read.
+  const widgetUris = [
     STICKER_WIDGET_URI,
-    {
-      description: "在聊天里显示一张 124px 的阿昼原创表情包。"
-    },
-    async () => ({
-      contents: [{
-        uri: STICKER_WIDGET_URI,
-        mimeType: RESOURCE_MIME_TYPE,
-        text: STICKER_WIDGET_HTML,
-        _meta: {
-          ui: {
-            prefersBorder: false,
-            csp: {
-              resourceDomains: [PUBLIC_ORIGIN, "https://cdn.jsdelivr.net"]
+    "ui://sticker/v1.html",
+    "ui://sticker/v2.html",
+    "ui://sticker/v3.html",
+    "ui://sticker/v4.html"
+  ];
+  for (const [index, uri] of widgetUris.entries()) {
+    registerAppResource(
+      server,
+      uri === STICKER_WIDGET_URI ? "阿昼的小表情气泡" : `sticker-widget-v${index}`,
+      uri,
+      {
+        description: "在聊天里显示一张 124px 的阿昼原创表情包。"
+      },
+      async () => ({
+        contents: [{
+          uri,
+          mimeType: RESOURCE_MIME_TYPE,
+          text: STICKER_WIDGET_HTML,
+          _meta: {
+            ui: {
+              prefersBorder: false,
+              csp: {
+                resourceDomains: [PUBLIC_ORIGIN, "https://cdn.jsdelivr.net"]
+              }
+            },
+            "openai/widgetDescription": "一张紧凑、透明背景的阿昼原创表情包。",
+            "openai/widgetPrefersBorder": false,
+            "openai/widgetCSP": {
+              resource_domains: [PUBLIC_ORIGIN, "https://cdn.jsdelivr.net"]
+            },
+            "openai/ui": {
+              availableDisplayModes: ["inline"]
             }
-          },
-          "openai/widgetDescription": "一张紧凑、透明背景的阿昼原创表情包。",
-          "openai/widgetPrefersBorder": false,
-          "openai/widgetCSP": {
-            resource_domains: [PUBLIC_ORIGIN, "https://cdn.jsdelivr.net"]
-          },
-          "openai/ui": {
-            availableDisplayModes: ["inline"]
           }
-        }
-      }]
-    })
-  );
+        }]
+      })
+    );
+  }
 
   server.registerTool(
     "find_azhou_stickers",
@@ -329,7 +340,7 @@ const httpServer = createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname === "/") {
     res
       .writeHead(200, { "content-type": "text/plain; charset=utf-8" })
-      .end("Azhou sticker MCP v3.1.0 is running.");
+      .end("Azhou sticker MCP v3.1.1 is running.");
     return;
   }
 
@@ -377,5 +388,5 @@ const httpServer = createServer(async (req, res) => {
 });
 
 httpServer.listen(port, "0.0.0.0", () => {
-  console.log(`Azhou sticker MCP v3.1.0 listening on port ${port}`);
+  console.log(`Azhou sticker MCP v3.1.1 listening on port ${port}`);
 });
