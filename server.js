@@ -109,10 +109,10 @@ async function loadNativeImage(sticker) {
 
 function createStickerServer() {
   const server = new McpServer(
-    { name: "azhou-native-stickers", version: "2.9.0" },
+    { name: "azhou-native-stickers", version: "3.0.0" },
     {
       instructions:
-        "Use find_azhou_stickers to search Qiufann's original sticker collection. Then call send_azhou_sticker with one returned id. In the same assistant reply, embed the returned imageUrl as a normal Markdown image so Qiufann can tap ChatGPT's '加载图像' verification once to display it. Do not use an MCP App bubble, native image attachment, or generated replacement."
+        "Use find_azhou_stickers to search Qiufann's original sticker collection. Then call send_azhou_sticker with one returned id. The send tool returns the selected sticker as a native image content block; do not add a Markdown image URL or replace it with a generated image."
     }
   );
 
@@ -146,7 +146,7 @@ function createStickerServer() {
     {
       title: "发送阿昼的表情包",
       description:
-        "返回一张 124px 表情包的外部图片地址；助手会把它作为普通 Markdown 图片放进回复，秋凡点一次“加载图像”即可验证显示。",
+        "把 find_azhou_stickers 返回的表情包作为原生图片直接显示在聊天里；不使用 Markdown 外链、卡片或 iframe。",
       inputSchema: z.object({
         id: z.string().regex(/^\d{3}$/).describe("搜索结果中的三位表情包编号")
       }),
@@ -166,18 +166,26 @@ function createStickerServer() {
         };
       }
 
-      const imageUrl = sticker.imageUrl;
-      return {
-        content: [{
-          type: "text",
-          text: `已选中“${sticker.name}”。请在本轮助手回复里嵌入：![${sticker.name}](${imageUrl})`
-        }],
-        structuredContent: {
-          id: sticker.id,
-          name: sticker.name,
-          imageUrl
-        }
-      };
+      try {
+        const image = await loadNativeImage(sticker);
+        return {
+          content: [
+            image,
+            { type: "text", text: `贴图：${sticker.name}` }
+          ],
+          structuredContent: {
+            id: sticker.id,
+            name: sticker.name,
+            imageUrl: `${PUBLIC_BASE_URL}/sticker/${sticker.id}`
+          }
+        };
+      } catch (error) {
+        console.error(`Failed to send native sticker ${sticker.id}:`, error);
+        return {
+          isError: true,
+          content: [{ type: "text", text: "表情包原图暂时读取失败，请稍后再试。" }]
+        };
+      }
     }
   );
 
@@ -272,7 +280,7 @@ const httpServer = createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname === "/") {
     res
       .writeHead(200, { "content-type": "text/plain; charset=utf-8" })
-      .end("Azhou sticker MCP v2.9.0 is running.");
+      .end("Azhou sticker MCP v3.0.0 is running.");
     return;
   }
 
@@ -320,5 +328,5 @@ const httpServer = createServer(async (req, res) => {
 });
 
 httpServer.listen(port, "0.0.0.0", () => {
-  console.log(`Azhou sticker MCP v2.9.0 listening on port ${port}`);
+  console.log(`Azhou sticker MCP v3.0.0 listening on port ${port}`);
 });
